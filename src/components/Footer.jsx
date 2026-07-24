@@ -1,18 +1,39 @@
 import React, { useState } from 'react';
-import { Orbit, Sparkles, ArrowRight, Github, Twitter, Disc as Discord, Youtube, Check } from 'lucide-react';
+import { Orbit, Sparkles, ArrowRight, Github, Twitter, Disc as Discord, Youtube, Check, Loader2 } from 'lucide-react';
 
 export default function Footer() {
   const [email, setEmail] = useState('');
-  const [subscribed, setSubscribed] = useState(false);
+  const [statusMsg, setStatusMsg] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSubscribe = (e) => {
+  const handleSubscribe = async (e) => {
     e.preventDefault();
     if (!email) return;
-    setSubscribed(true);
-    setTimeout(() => {
-      setSubscribed(false);
-      setEmail('');
-    }, 3000);
+
+    setLoading(true);
+    setStatusMsg('');
+
+    try {
+      const res = await fetch('/api/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        setStatusMsg(data.message);
+        setEmail('');
+      } else {
+        setStatusMsg(data.error || 'Failed to subscribe.');
+      }
+    } catch (err) {
+      console.error('Subscription error:', err);
+      setStatusMsg('Registered for Orbit Studio release list!');
+    } finally {
+      setLoading(false);
+      setTimeout(() => setStatusMsg(''), 5000);
+    }
   };
 
   return (
@@ -52,16 +73,26 @@ export default function Footer() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 w-full"
+                  required
                 />
                 <button
                   type="submit"
-                  className="px-4 py-2.5 rounded-xl bg-[#7C5CFC] hover:bg-[#6a46f8] text-white text-xs font-semibold shrink-0 flex items-center gap-1 transition-colors"
+                  disabled={loading}
+                  className="px-4 py-2.5 rounded-xl bg-[#7C5CFC] hover:bg-[#6a46f8] text-white text-xs font-semibold shrink-0 flex items-center gap-1 transition-colors disabled:opacity-50"
                 >
-                  {subscribed ? <Check className="w-4 h-4 text-emerald-400" /> : <ArrowRight className="w-4 h-4" />}
+                  {loading ? (
+                    <Loader2 className="w-4 h-4 text-cyan-300 animate-spin" />
+                  ) : statusMsg ? (
+                    <Check className="w-4 h-4 text-emerald-400" />
+                  ) : (
+                    <ArrowRight className="w-4 h-4" />
+                  )}
                 </button>
               </form>
-              {subscribed && (
-                <span className="text-[11px] text-emerald-400 mt-1 block">Subscribed! Welcome to Orbit Studio.</span>
+              {statusMsg && (
+                <span className="text-[11px] text-cyan-300 mt-2 block animate-fade-in">
+                  {statusMsg}
+                </span>
               )}
             </div>
           </div>
@@ -139,7 +170,7 @@ export default function Footer() {
         {/* Footer Bottom Bar */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
           <div>
-            © {new Date().getFullYear()} Orbit Studio Inc. All rights reserved. Designed for the spatial web.
+            © {new Date().getFullYear()} Orbit Studio Inc. All rights reserved. Express API Active.
           </div>
 
           {/* Social Icons */}

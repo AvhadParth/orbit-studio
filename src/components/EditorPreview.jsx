@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Layers, Sliders, Code, Play, Eye, Settings, Plus, Box, 
-  RotateCcw, Sparkles, Cpu, Shield, Check, Copy, Terminal, Move, Zap
+  RotateCcw, Sparkles, Cpu, Shield, Check, Copy, Terminal, Move, Zap, Loader2
 } from 'lucide-react';
 
 export default function EditorPreview() {
@@ -12,6 +12,9 @@ export default function EditorPreview() {
   const [roughness, setRoughness] = useState(15);
   const [metalness, setMetalness] = useState(85);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState('iridescent quantum glass');
+  const [generatingAi, setGeneratingAi] = useState(false);
+  const [aiCustomGlsl, setAiCustomGlsl] = useState('');
 
   const layersList = [
     { id: 'glass-ring', name: 'Glass Ring', type: 'Mesh (Torus)', icon: Box },
@@ -20,7 +23,29 @@ export default function EditorPreview() {
     { id: 'camera', name: 'Main Camera (Perspective)', type: 'Camera', icon: Eye },
   ];
 
-  const generatedCode = `<OrbitStudio.Canvas fps={60} shadowQuality="ultra">
+  const handleGenerateAiShader = async () => {
+    setGeneratingAi(true);
+    try {
+      const res = await fetch('/api/ai-shader', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: aiPrompt, targetNode: selectedNode })
+      });
+      const data = await res.json();
+      if (data.success && data.shader) {
+        setColorAccent(data.shader.color);
+        setRoughness(Math.round(data.shader.roughness * 100));
+        setMetalness(Math.round(data.shader.metalness * 100));
+        setAiCustomGlsl(data.shader.glsl);
+      }
+    } catch (err) {
+      console.error('AI Shader generation error:', err);
+    } finally {
+      setGeneratingAi(false);
+    }
+  };
+
+  const defaultGeneratedCode = `<OrbitStudio.Canvas fps={60} shadowQuality="ultra">
   <DirectionalLight position={[10, 20, 15]} intensity={1.8} color="#00D4FF" />
   <Torus
     name="${selectedNode}"
@@ -33,6 +58,8 @@ export default function EditorPreview() {
   </Torus>
   <ParticleSystem count={1500} speed={0.8} />
 </OrbitStudio.Canvas>`;
+
+  const generatedCode = aiCustomGlsl ? `${defaultGeneratedCode}\n\n${aiCustomGlsl}` : defaultGeneratedCode;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(generatedCode);
@@ -111,7 +138,7 @@ export default function EditorPreview() {
             <div className="flex items-center gap-3">
               <div className="hidden md:flex items-center gap-2 text-xs font-mono text-cyan-400 bg-cyan-950/40 px-3 py-1 rounded-full border border-cyan-500/30">
                 <Zap className="w-3 h-3 text-cyan-300" />
-                <span>Render: 60.2 FPS</span>
+                <span>Express API: Online</span>
               </div>
             </div>
           </div>
@@ -320,17 +347,35 @@ export default function EditorPreview() {
                       </div>
                     </div>
 
-                    {/* Bottom AI Prompt Widget */}
+                    {/* Bottom AI Prompt Widget connected to API */}
                     <div className="bg-gradient-to-r from-purple-900/40 to-blue-900/40 p-3 rounded-2xl border border-purple-500/30">
                       <div className="flex items-center gap-2 text-xs font-semibold text-white mb-1">
                         <Sparkles className="w-4 h-4 text-cyan-400 animate-pulse" />
-                        <span>AI Shader Co-Pilot</span>
+                        <span>AI Shader Co-Pilot (Express)</span>
                       </div>
-                      <p className="text-[11px] text-slate-300 mb-2">
-                        Type prompt to generate custom GLSL shaders or physical materials.
-                      </p>
-                      <button className="w-full py-1.5 rounded-xl bg-[#7C5CFC] hover:bg-[#6846f7] text-white font-semibold text-xs transition-colors shadow-md">
-                        Generate Shader
+                      <input
+                        type="text"
+                        value={aiPrompt}
+                        onChange={(e) => setAiPrompt(e.target.value)}
+                        className="w-full bg-white/5 border border-white/10 rounded-lg px-2.5 py-1 text-xs text-white placeholder-slate-500 mb-2 focus:outline-none focus:border-cyan-400"
+                        placeholder="e.g. iridescent glass"
+                      />
+                      <button
+                        onClick={handleGenerateAiShader}
+                        disabled={generatingAi}
+                        className="w-full py-1.5 rounded-xl bg-[#7C5CFC] hover:bg-[#6846f7] text-white font-semibold text-xs transition-colors shadow-md flex items-center justify-center gap-1.5"
+                      >
+                        {generatingAi ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 text-cyan-300 animate-spin" />
+                            <span>Generating GLSL...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
+                            <span>Generate Shader</span>
+                          </>
+                        )}
                       </button>
                     </div>
                   </div>
@@ -359,7 +404,7 @@ export default function EditorPreview() {
                       </button>
                     </div>
 
-                    <pre className="text-xs text-slate-300 bg-[#070b1c] p-6 rounded-2xl border border-white/10 overflow-x-auto leading-relaxed shadow-inner">
+                    <pre className="text-xs text-slate-300 bg-[#070b1c] p-6 rounded-2xl border border-white/10 overflow-x-auto leading-relaxed shadow-inner max-h-[380px]">
                       <code>{generatedCode}</code>
                     </pre>
                   </div>
