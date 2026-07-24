@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import TrustedBy from './components/TrustedBy';
@@ -9,12 +9,28 @@ import Testimonials from './components/Testimonials';
 import Stats from './components/Stats';
 import CTA from './components/CTA';
 import Footer from './components/Footer';
+import AuthModal from './components/AuthModal';
 
 export default function App() {
+  const [currentUser, setCurrentUser] = useState(null);
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
+
+  const handleLoginSuccess = (userData) => {
+    setCurrentUser(userData);
+  };
+
+  const handleSignOut = () => {
+    setCurrentUser(null);
+  };
+
   return (
     <div className="min-h-screen bg-[#050816] text-white selection:bg-[#7C5CFC]/40 selection:text-cyan-200">
-      {/* Fixed Header Navbar */}
-      <Navbar />
+      {/* Fixed Header Navbar with Auth State */}
+      <Navbar 
+        currentUser={currentUser}
+        onOpenAuth={() => setIsAuthOpen(true)}
+        onSignOut={handleSignOut}
+      />
 
       {/* Main Content Sections */}
       <main>
@@ -45,6 +61,13 @@ export default function App() {
 
       {/* 9. Footer */}
       <Footer />
+
+      {/* Auth Modal Overlay */}
+      <AuthModal 
+        isOpen={isAuthOpen}
+        onClose={() => setIsAuthOpen(false)}
+        onLoginSuccess={handleLoginSuccess}
+      />
     </div>
   );
 }

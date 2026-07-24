@@ -14,6 +14,7 @@ app.use(cors());
 app.use(express.json());
 
 const DATA_FILE = path.join(__dirname, 'data', 'subscribers.json');
+const USERS_FILE = path.join(__dirname, 'data', 'users.json');
 
 // Helper to read subscribers
 const getSubscribers = () => {
@@ -39,6 +40,39 @@ const saveSubscribers = (subscribers) => {
   }
 };
 
+// Helper to read users
+const getUsers = () => {
+  try {
+    if (!fs.existsSync(USERS_FILE)) {
+      const initialUsers = [{
+        id: 'usr_demo',
+        name: 'Alex Rivera',
+        email: 'demo@orbit.studio',
+        password: 'orbit123',
+        role: 'Pro Designer',
+        avatar: 'AR',
+        createdAt: new Date().toISOString()
+      }];
+      fs.writeFileSync(USERS_FILE, JSON.stringify(initialUsers, null, 2));
+      return initialUsers;
+    }
+    const data = fs.readFileSync(USERS_FILE, 'utf8');
+    return JSON.parse(data || '[]');
+  } catch (err) {
+    console.error('Error reading users file:', err);
+    return [];
+  }
+};
+
+// Helper to write users
+const saveUsers = (users) => {
+  try {
+    fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2));
+  } catch (err) {
+    console.error('Error saving users:', err);
+  }
+};
+
 // 1. Health check & WebGL Cluster Metrics
 app.get('/api/health', (req, res) => {
   res.json({
@@ -51,7 +85,85 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// 2. Newsletter & Waitlist Subscription API
+// 2. Authentication API: Login
+app.post('/api/auth/login', (req, res) => {
+  const { email, password } = req.body;
+
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Email and password are required.' });
+  }
+
+  const users = getUsers();
+  const user = users.find(u => u.email.toLowerCase() === email.toLowerCase() && u.password === password);
+
+  if (!user) {
+    return res.status(401).json({ error: 'Invalid email or password.' });
+  }
+
+  // Return user info (omitting password)
+  const { password: _, ...userPayload } = user;
+  console.log(`[API /api/auth/login] User logged in: ${user.email}`);
+
+  res.json({
+    success: true,
+    message: `Welcome back, ${user.name}!`,
+    token: `token_${Date.now()}_${user.id}`,
+    user: userPayload
+  });
+});
+
+// 3. Authentication API: Register / Sign Up
+app.post('/api/auth/register', (req, res) => {
+  const { name, email, password } = req.body;
+
+  if (!name || !email || !password) {
+    return res.status(400).json({ error: 'Name, email, and password are required.' });
+  }
+
+  if (password.length < 6) {
+    return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+  }
+
+  const users = getUsers();
+  const existing = users.find(u => u.email.toLowerCase() === email.toLowerCase());
+
+  if (existing) {
+    return res.status(400).json({ error: 'An account with this email already exists.' });
+  }
+
+  // Generate initials for avatar
+  const initials = name
+    .split(' ')
+    .map(n => n[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2) || 'OS';
+
+  const newUser = {
+    id: `usr_${Date.now()}`,
+    name,
+    email: email.toLowerCase(),
+    password, // Demo storage
+    role: 'Creator',
+    avatar: initials,
+    createdAt: new Date().toISOString()
+  };
+
+  users.push(newUser);
+  saveUsers(newUser);
+
+  const { password: _, ...userPayload } = newUser;
+  console.log(`[API /api/auth/register] New user registered: ${email}`);
+
+  res.json({
+    success: true,
+    message: `Account created! Welcome to Orbit Studio, ${name}.`,
+    token: `token_${Date.now()}_${newUser.id}`,
+    user: userPayload
+  });
+});
+
+// 4. Newsletter & Waitlist Subscription API
 app.post('/api/subscribe', (req, res) => {
   const { email } = req.body;
 
@@ -88,7 +200,7 @@ app.post('/api/subscribe', (req, res) => {
   });
 });
 
-// 3. AI Shader Generator API
+// 5. AI Shader Generator API
 app.post('/api/ai-shader', (req, res) => {
   const { prompt, targetNode } = req.body;
   const cleanPrompt = prompt || 'glass refraction';
@@ -148,7 +260,6 @@ void main() {
     }
   ];
 
-  // Pick a shader based on prompt length / hash
   const index = Math.abs(cleanPrompt.length % shadersList.length);
   const selectedShader = shadersList[index];
 
@@ -161,7 +272,7 @@ void main() {
   });
 });
 
-// 4. Dynamic Templates API
+// 6. Dynamic Templates API
 app.get('/api/templates', (req, res) => {
   const { category } = req.query;
 
